@@ -1,5 +1,7 @@
 # cache-and-auto-scaling-demo
 
+## Architecture diagram
+
 ```text
                         +----------------------------------+
                         |     Client / Load Generator      |
@@ -63,3 +65,81 @@
                                             |   (Host Controller)  |
                                             +----------------------+
 ```
+
+## How to run
+
+- Boot up docker
+- Open a bash terminal
+
+- Build the stack `docker compose up -d --build`
+- Verify cache-aside headers
+`curl -i http://localhost:8080/api/data/42`
+Wait a few seconds
+`curl -i http://localhost:8080/api/data/42`
+- Open a second terminal
+- Start the auto scaler in the second terminal
+```text
+chmod +x autoscale.sh
+./autoscale.sh
+```
+- Open a third terminal
+```text
+node load-test.js miss
+
+node load-test.js hit
+```
+- Tear down
+`docker compose down`
+
+## Ai disclosure and analysis
+
+I used Gemini 4 Neon. The prompt was the sample prompt with some changes to direct it towards using Node.js and Docker Compose.
+
+The actual output was somewhat good. The docker and app files were good. However there were a few issues
+
+1. I was still supplied with a kubernetes architecture on top of docker compose despite specifying it to stick to docker compose.
+2. The autoscaler lacked any sort of cooldown for scaling up and down of replicas.
+3. The load-test lacked sufficient time and simulated load to trigger the scaling function
+
+## QA checklist
+
+- Cache hit and vs miss latency verification
+
+`curl -i -w "\nTotal time: %{time_total}s\n" http://localhost:8080/api/data/qa-test-1`
+wait a few seconds
+`curl -i -w "\nTotal time: %{time_total}s\n" http://localhost:8080/api/data/qa-test-1`
+
+```text
+curl -i http://localhost:8080/api/data/qa-test-1 && \
+docker compose exec redis redis-cli KEYS "*" && \
+docker compose exec redis redis-cli TTL data:qa-test-1
+```
+Wait a few seconds
+`docker compose exec redis redis-cli TTL data:qa-test-1`
+
+- Synthetic load & auto-scaling trigger test
+
+In terminal 1:
+`docker compose ps`
+
+`./autoscale.sh`
+
+In terminal 2:
+`node load-test.js miss`
+
+In terminal 3:
+`docker compose ps`
+
+- Scale down and cooldown verification
+
+Observe in the autoscaler the load reducing and replicas being removed.
+Verify using `docker compose ps` in terminal 3
+
+- Browser console & health check status
+
+Open `http://localhost:8080/api/data/browser-test`
+Inspect page and switch to Network view
+Open `http://localhost:8080/healthz`
+
+In terminal:
+`docker compose logs --tail=100 web redis nginx`
