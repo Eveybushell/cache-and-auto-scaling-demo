@@ -1,7 +1,7 @@
 # cache-and-auto-scaling-demo
 
-///text
-+----------------------------------+
+```text
+                        +----------------------------------+
                         |     Client / Load Generator      |
                         |       (curl / autocannon)        |
                         +----------------+-----------------+
@@ -62,4 +62,4 @@
                                             |     autoscale.sh     |
                                             |   (Host Controller)  |
                                             +----------------------+
-///text
+```
